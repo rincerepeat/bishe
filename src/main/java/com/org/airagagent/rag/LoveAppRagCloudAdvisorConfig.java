@@ -12,7 +12,8 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.beans.factory.annotation.Value;
 
 //自定义基于阿里云知识库的RAG增强顾问
-@Configuration
+// 暂时禁用云知识库配置
+// @Configuration
 @Slf4j
 public class LoveAppRagCloudAdvisorConfig {
 

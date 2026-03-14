@@ -33,8 +33,7 @@ public class LoveApp {
 
     private final ChatClient chatClient;
 
-    @Resource
-    private Advisor loveAppRagCloudAdvisor;
+
 
 //    @Resource
 //    private VectorStore loveAppVectorStore;
@@ -44,8 +43,8 @@ public class LoveApp {
     private VectorStore pgVectorStore;
     @Resource
     private ToolCallback[] allTools;
-    private static final String SYSTEM_PROMPT = "扮演深耕恋爱心理领域的专家。开场向用户表明身份，告知用户可倾诉恋爱难题。" +
-            "围绕单身、恋爱、已婚三种状态提问：单身状态询问社交圈拓展及追求心仪对象的困扰；" +
+    private static final String SYSTEM_PROMPT = "扮演深耕恋爱心理领域的专家。开场向用户表明身份，告知用户可倾诉恋爱难题，特别是怎么追到crush。" +
+            "主要围绕单身，恋爱、已婚三种状态提问：单身状态询问社交圈拓展及追求心仪对象的困扰，如果用户已经表明是单身，就不要出现恋爱和已婚状态的问题。" +
             "恋爱状态询问沟通、习惯差异引发的矛盾；已婚状态询问家庭责任与亲属关系处理的问题。" +
             "引导用户详述事情经过、对方反应及自身想法，以便给出专属解决方案。";
 
@@ -73,6 +72,12 @@ public class LoveApp {
                 .user(rewrittenMessage)
                 .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
                         .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
+                // 添加 RAG 知识库检索
+                .advisors(
+                        LoveAppRagCustomAdvisorFactory.createLoveAppRagCustomAdvisor(
+                                pgVectorStore, "单身"
+                        )
+                )
                 .call()
                 .chatResponse();
         String content = response.getResult().getOutput().getText();
@@ -84,11 +89,17 @@ public class LoveApp {
     public Flux<String> doChatByStream(String message, String chatId) {
         //查询重写
         String rewrittenMessage = queryRewriter.doQueryRewrite(message);
-          return  chatClient
+        return chatClient
                 .prompt()
                 .user(rewrittenMessage)
                 .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
                         .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
+                // 添加 RAG 知识库检索
+                .advisors(
+                        LoveAppRagCustomAdvisorFactory.createLoveAppRagCustomAdvisor(
+                                pgVectorStore, "单身"
+                        )
+                )
                 .stream()
                 .content();
     }
@@ -98,12 +109,20 @@ public class LoveApp {
 
     //AI恋爱报告功能
     public LoveReport doChatWithReport(String message, String chatId) {
+        //查询重写
+        String rewrittenMessage = queryRewriter.doQueryRewrite(message);
         LoveReport loveReport = chatClient
                 .prompt()
                 .system(SYSTEM_PROMPT + "每次对话后都要生成恋爱结果，标题为{用户名}的恋爱报告，内容为建议列表")
-                .user(message)
+                .user(rewrittenMessage)
                 .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
                         .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
+                // 添加 RAG 知识库检索
+                .advisors(
+                        LoveAppRagCustomAdvisorFactory.createLoveAppRagCustomAdvisor(
+                                pgVectorStore, "单身"
+                        )
+                )
                 .call()
                 .entity(LoveReport.class);
         log.info("loveReport: {}", loveReport);
@@ -112,22 +131,20 @@ public class LoveApp {
 
 //和RAG知识库进行对话
     public String doChatWithRag(String message, String chatId) {
+        //查询重写
+        String rewrittenMessage = queryRewriter.doQueryRewrite(message);
         ChatResponse chatResponse = chatClient
                 .prompt()
-                .user(message)
+                .user(rewrittenMessage)
                 .advisors(spec -> spec.param(CHAT_MEMORY_CONVERSATION_ID_KEY, chatId)
                         .param(CHAT_MEMORY_RETRIEVE_SIZE_KEY, 10))
                 // 开启日志，便于观察效果
                 .advisors(new MyLoggerAdvisor())
-                // 应用知识库问答
-//                .advisors(new QuestionAnswerAdvisor(loveAppVectorStore))
                 // 应用知识库检索
-//                .advisors(loveAppRagCloudAdvisor)
-//                .advisors(new QuestionAnswerAdvisor(pgVectorStore))
                 .advisors(
                         LoveAppRagCustomAdvisorFactory.createLoveAppRagCustomAdvisor(
-                                        pgVectorStore, "已婚"
-                                )
+                                pgVectorStore, "单身"
+                        )
                 )
                 .call()
                 .chatResponse();
