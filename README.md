@@ -1,181 +1,293 @@
-# AI-RAG-Agent
+# 基于沉浸式交互的本地生活服务 UGC 平台
 
-基于大语言模型构建的智能 RAG 对话与多智能体平台，采用前后端分离架构，实现「自然语言描述 → RAG 知识检索 → 工具调用 → 多步推理智能体」的全流程能力。支持用户通过文字需求快速获得恋爱咨询对话、知识库检索问答、网页搜索/抓取/文件操作/终端执行等多类型能力，并配套实时对话、对话记忆、应用级智能体（OpenManus）、MCP 扩展等功能，覆盖从需求到可执行任务的全链路场景。
+基于大语言模型构建的智能本地生活服务 UGC 平台，采用前后端分离架构，实现「内容生成 → 内容消费与发现 → 本地服务转化 → 用户与社区管理 → AI 对话」的全流程能力。支持用户通过图文、短视频等形式生成沉浸式内容，实现场景化信息标注，并基于用户偏好智能推荐本地服务，同时提供 AI 对话功能增强用户体验。
 
 **访问链接**：支持本地部署，默认 `http://localhost:8123/api`（可配置公网域名后替换为实际访问地址）。
 
 - **前端**：Vue 3、TypeScript、Vite、Vue Router、Axios
-- **后端**：Spring Boot 3.4（Java 21）、Spring AI、PostgreSQL + pgvector、Kryo（对话记忆）
+- **后端**：Spring Boot 3.4（Java 21）、Spring AI、内存存储（可扩展为数据库）阿里云COS 
 - **AI 服务**：阿里云 DashScope SDK（通义千问）
 
 **核心实现**：
 
-- **前后端开发**：前端实现响应式界面与流式展示；后端基于 Spring Boot + Spring AI 落地对话、RAG 检索与智能体能力。
-- **AI 能力落地**：支持恋爱咨询对话、RAG 知识库检索、多工具调用（搜索/爬虫/文件/终端/PDF）及 MCP 扩展，通过智能路由（查询重写、按 status 过滤检索）匹配需求，SSE 流式返回生成内容并持久化对话记忆。
-- **智能体编排**：用 ReAct（Think-Act）模式搭建多步推理智能体，BaseAgent 状态机 + 步骤上限控制，OpenManus 可自主选工具、分解任务并调用终止工具结束，保障任务可控完成。
-- **功能模块**：落地实时对话（同步/流式）、对话记忆（文件持久化）、RAG 检索、应用管理（LoveApp / OpenManus 接口）、Knife4j API 文档等核心功能。
-- **性能与扩展**：通过 pgvector HNSW 索引、MCP 多服务接入、工具集中注册，支撑多会话与长对话；可按需扩展新工具与 MCP 服务。
+- **前后端开发**：前端实现响应式界面与沉浸式交互；后端基于 Spring Boot + Spring AI 落地内容管理、服务推荐与 AI 对话能力。
+- **内容生成**：支持图文、短视频等形式，自动生成沉浸式剪辑效果，实现场景化信息标注。
+- **内容消费与发现**：实现个性化推荐、沉浸式体验以及社交化内容互动功能。
+- **本地生活服务转化**：包括商家服务对接与个性化本地服务推荐，基于用户浏览的 UGC 内容偏好，系统智能推荐关联本地服务。
+- **用户与社区管理**：包括用户管理和 UGC 内容审核与质量管控功能。
+- **AI 对话**：提供智能对话功能，增强用户体验。
 
 **项目亮点**：
 
-1. **全流程自动化**：从自然语言需求到 RAG 检索、工具执行与多步智能体的一体化能力，一条链路打通对话与任务执行。
-2. **流式体验**：AI 生成过程通过 SSE 流式展示，响应逐字输出，等待感知时长显著缩短。
-3. **质量与可扩展闭环**：ReAct 多步推理与终止控制保证任务有界完成；MCP + 多工具扩展便于接入高德地图、图搜等能力，满足从对话到落地的可扩展闭环。
+1. **沉浸式交互**：通过视觉效果和动画，提供更加直观、生动的用户体验。
+2. **AI 集成**：整合 AI 对话功能，提供智能交互体验。
+3. **内容与服务结合**：实现从内容到服务的无缝转化，提高服务转化率。
+4. **个性化推荐**：基于用户行为和内容偏好，提供个性化的内容和服务推荐。
+5. **实时反馈**：操作后及时给予反馈，增强用户信心。
 
----
+***
 
 ## 一、项目概述
 
-| 项目属性 | 说明 |
-|---------|------|
-| **技术栈** | Java 21、Spring Boot 3.4、Spring AI、阿里云 DashScope、PostgreSQL + pgvector |
-| **主要能力** | 大模型对话、RAG 知识库检索、工具调用（搜索/爬虫/文件/终端/PDF）、MCP 客户端、ReAct 智能体 |
-| **应用场景** | 恋爱心理咨询（LoveApp）、通用任务智能体（OpenManus） |
+| 项目属性     | 说明                                                      |
+| -------- | ------------------------------------------------------- |
+| **技术栈**  | Java 21、Spring Boot 3.4、Spring AI、Vue 3、TypeScript、Vite |
+| **主要能力** | 内容生成、内容消费与发现、本地生活服务转化、用户与社区管理、AI 对话                     |
+| **应用场景** | 本地生活服务、内容创作与分享、社区互动、智能推荐                                |
 
----
+***
 
 ## 二、项目结构
 
 ```
-AI-RAG-agent/
-├── src/main/java/com/org/airagagent/
-│   ├── AiRagAgentApplication.java     # 启动类
-│   ├── agent/                         # 智能体
-│   │   ├── BaseAgent.java             # 抽象基类：状态、步骤循环、流式输出
-│   │   ├── ReActAgent.java            # ReAct：think → act 循环
-│   │   ├── ToolCallAgent.java         # 工具调用实现（think/act）
-│   │   ├── OpenManus.java             # 仿 OpenManus 超级智能体
-│   │   └── model/AgentState.java      # 状态枚举：IDLE/RUNNING/FINISHED/ERROR
-│   ├── app/
-│   │   └── LoveApp.java               # 恋爱咨询应用：对话、RAG、工具、MCP
-│   ├── controller/
-│   │   ├── AiController.java          # AI 对话与智能体 HTTP/SSE 接口
-│   │   └── HealthController.java      # 健康检查
-│   ├── config/
-│   │   └── CorsConfig.java            # 跨域配置
-│   ├── rag/                           # RAG 与向量存储
-│   │   ├── LoveAppDocumentLoader.java # Markdown 文档加载与元数据
-│   │   ├── LoveAppVectorStoreConfig.java   # 内存向量库（SimpleVectorStore）
-│   │   ├── PgVectorVectorStoreConfig.java  # pgvector 向量库
-│   │   ├── LoveAppRagCustomAdvisorFactory.java  # 自定义 RAG Advisor（按 status 过滤）
-│   │   ├── LoveAppContextualQueryAugmenterFactory.java
-│   │   ├── LoveAppRagCloudAdvisorConfig.java
-│   │   ├── MyTokenTextSplitter.java   # 自定义文本切分
-│   │   ├── MyKeywordEnricher.java     # 关键词元信息增强
-│   │   └── QueryRewriter.java         # 查询重写
-│   ├── chatmemory/
-│   │   └── FileBasedChatMemory.java   # 基于文件的对话记忆（Kryo 序列化）
-│   ├── advisor/
-│   │   ├── MyLoggerAdvisor.java       # 日志 Advisor
-│   │   └── ReReadingAdvisor.java
-│   ├── tools/                         # 工具集
-│   │   ├── ToolRegistration.java      # 工具统一注册
-│   │   ├── FileOperationTool.java     # 读/写文件
-│   │   ├── WebSearchTool.java         # 百度搜索
-│   │   ├── WebScrapingTool.java       # 网页抓取（Jsoup）
-│   │   ├── ResourceDownloadTool.java  # 资源下载
-│   │   ├── TerminalOperationTool.java # 终端命令执行
-│   │   ├── PDFGenerationTool.java     # PDF 生成（iText）
-│   │   └── TerminateTool.java         # 终止智能体
-│   ├── constant/
-│   │   └── FileConstant.java          # 文件路径等常量
-│   └── demo/
-│       └── invoke/                    # 示例与测试用调用
-├── src/main/resources/
-│   ├── application.yml                # 主配置（端口、pgvector、MCP、Knife4j）
-│   ├── application-local.yml          # 本地配置（数据源、DashScope API Key、搜索 API Key）
-│   ├── mcp-servers.json               # MCP 服务配置（高德地图、图搜等）
-│   └── document/*.md                  # RAG 知识库 Markdown 文档
-├── chat-memory/                       # 对话记忆持久化目录（运行时生成）
-├── image-search-mcp-server/           # 图搜 MCP 服务子项目
-├── AI-RAG-agent-frontend/             # 前端项目
+bishe-back/
+├── bishe-front/                       # 前端项目
+│   ├── src/
+│   │   ├── config/
+│   │   │   ├── api.ts                 # AI API 配置
+│   │   │   └── ugc-api.ts              # UGC 相关 API 配置
+│   │   ├── styles/
+│   │   │   └── common-styles.css      # 公共样式
+│   │   ├── types/
+│   │   │   └── index.ts               # TypeScript 类型定义
+│   │   ├── utils/
+│   │   │   ├── helpers.ts             # 工具函数
+│   │   │   └── request.ts             # 请求封装
+│   │   ├── views/
+│   │   │   ├── AiAgent.vue            # AI 对话视图
+│   │   │   ├── ContentConsumptionView.vue  # 内容消费视图
+│   │   │   ├── ContentGenerationView.vue   # 内容生成视图
+│   │   │   ├── Home.vue               # 首页视图
+│   │   │   ├── LocalServicesView.vue  # 本地服务视图
+│   │   │   ├── TellMe.vue             # 临时视图
+│   │   │   └── UserManagementView.vue # 用户管理视图
+│   │   ├── App.vue                    # 应用根组件
+│   │   ├── main.ts                    # 应用入口
+│   │   ├── style.css                  # 全局样式
+│   │   └── vite-env.d.ts              # Vite 环境类型声明
+│   ├── .gitignore
+│   ├── README.md
+│   ├── index.html
+│   ├── package-lock.json
+│   ├── package.json
+│   ├── tsconfig.json
+│   ├── tsconfig.node.json
+│   └── vite.config.ts
+├── src/
+│   ├── main/java/com/org/airagagent/
+│   │   ├── AiRagAgentApplication.java # 启动类
+│   │   ├── agent/                     # 智能体
+│   │   │   ├── model/AgentState.java  # 状态枚举
+│   │   │   ├── BaseAgent.java         # 抽象基类
+│   │   │   ├── OpenManus.java         # 仿 OpenManus 超级智能体
+│   │   │   ├── ReActAgent.java        # ReAct 模式智能体
+│   │   │   └── ToolCallAgent.java     # 工具调用智能体
+│   │   ├── app/
+│   │   │   └── LoveApp.java           # 恋爱咨询应用
+│   │   ├── chatmemory/
+│   │   │   └── FileBasedChatMemory.java # 对话记忆
+│   │   ├── config/
+│   │   │   ├── CorsConfig.java        # 跨域配置
+│   │   │   └── DataSourceConfig.java  # 数据源配置
+│   │   ├── constant/
+│   │   │   └── FileConstant.java      # 文件常量
+│   │   ├── controller/
+│   │   │   ├── AiController.java      # AI 控制器
+│   │   │   └── HealthController.java  # 健康检查控制器
+│   │   ├── demo/invoke/
+│   │   │   ├── SpringAiAiInvoke.java  # Spring AI 调用示例
+│   │   │   └── TestApiKey.java        # API Key 测试
+│   │   ├── rag/                       # RAG 相关
+│   │   │   ├── LoveAppContextualQueryAugmenterFactory.java
+│   │   │   ├── LoveAppDocumentLoader.java
+│   │   │   ├── LoveAppRagCloudAdvisorConfig.java
+│   │   │   ├── LoveAppRagCustomAdvisorFactory.java
+│   │   │   ├── LoveAppVectorStoreConfig.java
+│   │   │   ├── MyKeywordEnricher.java
+│   │   │   ├── MyTokenTextSplitter.java
+│   │   │   ├── PgVectorVectorStoreConfig.java
+│   │   │   └── QueryRewriter.java
+│   │   ├── tools/                     # 工具集
+│   │   │   ├── FileOperationTool.java
+│   │   │   ├── PDFGenerationTool.java
+│   │   │   ├── ResourceDownloadTool.java
+│   │   │   ├── TerminalOperationTool.java
+│   │   │   ├── TerminateTool.java
+│   │   │   ├── ToolRegistration.java
+│   │   │   ├── WebScrapingTool.java
+│   │   │   └── WebSearchTool.java
+│   │   └── ugc/                       # UGC 相关
+│   │       ├── common/
+│   │       │   ├── ApiResponse.java   # API 响应
+│   │       │   └── PageResponse.java  # 分页响应
+│   │       ├── controller/
+│   │       │   ├── ContentController.java  # 内容控制器
+│   │       │   ├── ServiceController.java  # 服务控制器
+│   │       │   └── UserController.java     # 用户控制器
+│   │       ├── dto/                   # 数据传输对象
+│   │       │   ├── BookingRequest.java
+│   │       │   ├── CommentRequest.java
+│   │       │   ├── ContactRequest.java
+│   │       │   ├── ContentGenerateRequest.java
+│   │       │   ├── LoginRequest.java
+│   │       │   └── UserStatusRequest.java
+│   │       ├── entity/                # 实体类
+│   │       │   ├── Comment.java
+│   │       │   ├── Content.java
+│   │       │   ├── LocalService.java
+│   │       │   ├── Merchant.java
+│   │       │   └── User.java
+│   │       └── service/               # 服务类
+│   │           ├── ContentService.java
+│   │           ├── ServiceService.java
+│   │           └── UserService.java
+│   └── main/resources/
+│       ├── document/                  # RAG 知识库文档
+│       ├── application.yml            # 应用配置
+│       └── mcp-servers.json           # MCP 服务配置
+├── chat-memory/                       # 对话记忆目录
+├── docs/
+│   └── ARCHITECTURE.md                # 架构文档
+├── image-search-mcp-server/           # 图搜 MCP 服务
+├── .gitattributes
+├── .gitignore
+├── README.md                          # 项目文档
+├── mvnw
+├── mvnw.cmd
 └── pom.xml
 ```
 
----
+***
 
 ## 三、核心模块说明
 
-### 3.1 智能体（agent）
+### 3.1 内容生成模块
 
-- **BaseAgent**：抽象基类，管理 `AgentState`、最大步数、消息列表；提供 `run()` 与 `runStream()`（SSE）。
-- **ReActAgent**：实现 ReAct 模式，每步执行 `think()` → `act()`。
-- **ToolCallAgent**：基于 Spring AI `ToolCallingManager` 与 DashScope 的 `withProxyToolCalls(true)`，在 think 中发起工具调用，在 act 中执行并写回上下文。
-- **OpenManus**：继承 `ToolCallAgent`，面向“通用任务”，可多步选工具、分解任务，并通过 `terminate` 工具结束。
+- **功能**：支持用户上传图片、视频等素材，选择内容类型和剪辑风格，系统自动生成具有沉浸式效果的内容，并可选择启用场景化信息标注。
+- **技术实现**：
+  - 前端：Vue 3 + TypeScript，实现文件上传、表单交互和结果预览。
+  - 后端：Spring Boot，处理文件上传和内容生成逻辑。
+- **API接口**：
+  - `POST /content/upload`：上传文件
+  - `POST /content/generate`：生成内容
 
-### 3.2 恋爱咨询应用（LoveApp）
+### 3.2 内容消费与发现模块
 
-- **对话**：同步 `doChat`、流式 `doChatByStream`，使用 `QueryRewriter` 做查询重写。
-- **记忆**：`FileBasedChatMemory`（按 `chatId` 持久化到 `chat-memory/*.kryo`）。
-- **RAG**：可挂载 `QuestionAnswerAdvisor` 或 `LoveAppRagCustomAdvisorFactory` 创建的 Advisor（按 `status` 过滤，如「已婚」）。
-- **工具**：`doChatWithTools` 使用本机注册的 `ToolCallback[]`。
-- **MCP**：`doChatWithMcp` 使用 `ToolCallbackProvider` 接入 MCP 服务（如高德、图搜）。
+- **功能**：提供个性化推荐内容，支持用户浏览、点赞、评论等社交互动功能，为用户提供沉浸式的内容消费体验。
+- **技术实现**：
+  - 前端：Vue 3 + TypeScript，使用网格布局展示内容卡片。
+  - 后端：Spring Boot，提供内容推荐和社交互动功能。
+- **API接口**：
+  - `GET /content/recommend`：获取推荐内容
+  - `POST /content/like/{id}`：点赞内容
+  - `POST /content/unlike/{id}`：取消点赞
+  - `POST /content/comment/{id}`：添加评论
 
-### 3.3 RAG 与向量存储
+### 3.3 本地生活服务转化模块
 
-- **文档**：`LoveAppDocumentLoader` 从 `classpath:document/*.md` 加载，从文件名提取 `status` 等元数据。
-- **向量库**：  
-  - 内存：`LoveAppVectorStoreConfig`（SimpleVectorStore + MyKeywordEnricher）。  
-  - 持久化：`PgVectorVectorStoreConfig`（pgvector，HNSW、COSINE_DISTANCE，表名 `vector_store`）。
-- **检索**：`LoveAppRagCustomAdvisorFactory` 按 `status` 过滤、相似度阈值与 topK 构建 `RetrievalAugmentationAdvisor`。
+- **功能**：基于用户的 UGC 内容偏好，智能推荐关联的本地服务，并提供商家服务对接功能，实现内容到服务的转化。
+- **技术实现**：
+  - 前端：Vue 3 + TypeScript，使用卡片布局展示服务信息。
+  - 后端：Spring Boot，提供服务推荐和预约功能。
+- **API接口**：
+  - `GET /service/recommend`：获取推荐服务
+  - `POST /service/book/{id}`：预约服务
+  - `GET /service/merchants`：获取商家列表
+  - `POST /service/contact/{id}`：联系商家
 
-### 3.4 工具（tools）
+### 3.4 用户与社区管理模块
 
-| 工具 | 说明 |
-|------|------|
-| FileOperationTool | 读文件、写文件 |
-| WebSearchTool | 百度搜索（依赖 search-api.api-key） |
-| WebScrapingTool | 网页内容抓取 |
-| ResourceDownloadTool | 按 URL 下载资源并保存 |
-| TerminalOperationTool | 执行终端命令 |
-| PDFGenerationTool | 根据内容生成 PDF |
-| TerminateTool | 结束智能体对话 |
+- **功能**：负责用户管理和 UGC 内容审核与质量管控，确保平台内容的健康和用户体验的良好。
+- **技术实现**：
+  - 前端：Vue 3 + TypeScript，使用表格展示用户信息，卡片展示内容信息。
+  - 后端：Spring Boot，提供用户管理和内容审核功能。
+- **API接口**：
+  - `GET /user/list`：获取用户列表
+  - `PUT /user/status/{id}`：更新用户状态
+  - `GET /content/pending`：获取待审核内容
+  - `PUT /content/approve/{id}`：审核通过内容
+  - `PUT /content/reject/{id}`：拒绝内容
 
-统一在 `ToolRegistration#allTools()` 中注册为 `ToolCallback[]`。
+### 3.5 AI 对话模块
 
-### 3.5 MCP
+- **功能**：提供智能对话功能，用户可以与 AI 进行实时交互，获取信息和建议。
+- **技术实现**：
+  - 前端：Vue 3 + TypeScript，使用 SSE（Server-Sent Events）实现实时对话。
+  - 后端：Spring Boot，提供 AI 对话服务。
+- **API接口**：
+  - `GET /ai/manus/chat`：与 AI 进行对话（SSE）
 
-- 使用 `spring-ai-mcp-client-spring-boot-starter`，通过 `mcp-servers.json` 配置 stdio 方式连接的 MCP 服务（如高德地图、image-search-mcp-server）。
-- 配置入口：`application.yml` 中 `spring.ai.mcp.client.stdio.servers-configuration`。
-
----
+***
 
 ## 四、API 接口
 
 - **基础路径**：`/api`（context-path）
 - **文档**：Knife4j `/api/doc.html`，OpenAPI `/api/v3/api-docs`
 
-| 方法 | 路径 | 说明 |
-|------|------|------|
-| GET | /api/ai/love_app/chat/sync | 恋爱咨询同步对话，参数：message, chatId |
-| GET | /api/ai/love_app/chat/sse | 恋爱咨询流式对话（SSE），参数：message, chatId |
-| GET | /api/ai/manus/chat | OpenManus 智能体流式对话（SSE），参数：message |
+### 4.1 内容相关接口
 
----
+| 方法   | 路径                        | 说明      |
+| ---- | ------------------------- | ------- |
+| POST | /api/content/upload       | 上传文件    |
+| POST | /api/content/generate     | 生成内容    |
+| GET  | /api/content/recommend    | 获取推荐内容  |
+| POST | /api/content/like/{id}    | 点赞内容    |
+| POST | /api/content/unlike/{id}  | 取消点赞    |
+| POST | /api/content/comment/{id} | 添加评论    |
+| GET  | /api/content/pending      | 获取待审核内容 |
+| PUT  | /api/content/approve/{id} | 审核通过内容  |
+| PUT  | /api/content/reject/{id}  | 拒绝内容    |
+
+### 4.2 服务相关接口
+
+| 方法   | 路径                        | 说明     |
+| ---- | ------------------------- | ------ |
+| GET  | /api/service/recommend    | 获取推荐服务 |
+| POST | /api/service/book/{id}    | 预约服务   |
+| GET  | /api/service/merchants    | 获取商家列表 |
+| POST | /api/service/contact/{id} | 联系商家   |
+
+### 4.3 用户相关接口
+
+| 方法  | 路径                    | 说明     |
+| --- | --------------------- | ------ |
+| GET | /api/user/list        | 获取用户列表 |
+| PUT | /api/user/status/{id} | 更新用户状态 |
+
+### 4.4 AI 相关接口
+
+| 方法  | 路径                 | 说明                     |
+| --- | ------------------ | ---------------------- |
+| GET | /api/ai/manus/chat | OpenManus 智能体流式对话（SSE） |
+
+***
 
 ## 五、配置说明
 
-### 5.1 本地配置（application-local.yml）
+### 5.1 应用配置（application.yml）
+
+- **服务端口**：默认 `8123`
+- **应用上下文**：默认 `/api`
+- **跨域配置**：允许前端访问
+
+### 5.2 本地配置（application-local.yml）
 
 建议在 `application-local.yml` 中配置（勿提交敏感信息）：
 
-- **数据源**：`spring.datasource.*`（使用 pgvector 时必填）
+- **数据源**：`spring.datasource.*`（使用数据库时必填）
 - **DashScope**：`spring.ai.dashscope.api-key`、`spring.ai.dashscope.chat.options.model`（如 qwen-plus）
 - **搜索 API**：`search-api.api-key`（WebSearchTool 使用的百度搜索 Key）
 
-### 5.2 向量库（application.yml）
-
-- pgvector：`spring.ai.vectorstore.pgvector`（index-type、dimensions、distance-type 等）。
-- 若仅用内存向量库，可不配数据源并排除 `PgVectorStoreAutoConfiguration`（当前启动类已排除）。
-
-### 5.3 MCP（mcp-servers.json）
+### 5.3 MCP 配置（mcp-servers.json）
 
 - 按需配置各 MCP 的 `command`、`args`、`env`（如 API Key）。
 - 本地图搜服务示例：通过 `java -jar image-search-mcp-server.jar` 等方式启动并在 json 中配置。
 
----
+***
 
 ## 六、运行与构建
+
+### 6.1 后端运行
 
 ```bash
 # 编译
@@ -189,31 +301,51 @@ mvn test
 ```
 
 - 默认端口：`8123`，应用上下文：`/api`。
-- 使用 pgvector 时需先准备 PostgreSQL 及数据库，并确保表由 `initializeSchema(true)` 创建或已手动建表。
 
----
+### 6.2 前端运行
+
+```bash
+# 进入前端目录
+cd bishe-front
+
+# 安装依赖
+npm install
+
+# 运行开发服务器
+npm run dev
+
+# 构建生产版本
+npm run build
+```
+
+***
 
 ## 七、测试
 
-- 测试类位于 `src/test/java`，覆盖 LoveApp、OpenManus、RAG 文档加载、向量存储、各 Tool 等。
-- 运行：`mvn test`。
+- 后端测试类位于 `src/test/java`，覆盖核心功能和服务。
+- 前端可通过开发服务器进行功能测试。
+- 运行后端测试：`mvn test`。
 
----
+***
 
 ## 八、依赖概览
 
-- **Spring Boot** 3.4、**Spring AI**（Alibaba Starter、pgvector、MCP Client、Markdown Reader）
-- **阿里云**：dashscope-sdk-java、spring-ai-alibaba-starter
-- **向量与检索**：spring-ai-pgvector-store、PostgreSQL、JDBC
-- **工具与扩展**：Jsoup、iText（PDF）、Hutool、Kryo（对话记忆）、Knife4j、jsonschema-generator
+- **后端**：
+  - Spring Boot 3.4、Spring AI
+  - 阿里云 DashScope SDK
+  - 工具库：Jsoup、iText、Hutool、Kryo
+  - API 文档：Knife4j
+- **前端**：
+  - Vue 3、TypeScript、Vite
+  - Vue Router、Axios
 
----
+***
 
 ## 九、文档与知识库
 
-- RAG 使用的 Markdown 文档放在 `src/main/resources/document/`，文件名会参与元数据解析（如 status）。
+- RAG 使用的 Markdown 文档放在 `src/main/resources/document/`。
 - 项目文档以此 README 为主；更细的架构与流程说明见 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。
 
----
+***
 
-*最后更新：根据当前代码库整理。*
+_最后更新：根据当前代码库整理。_
