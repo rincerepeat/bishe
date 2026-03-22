@@ -2,160 +2,254 @@ package com.org.airagagent.ugc.service;
 
 import com.org.airagagent.ugc.common.PageResponse;
 import com.org.airagagent.ugc.dto.ContentGenerateRequest;
+import com.org.airagagent.ugc.entity.AnnotationRow;
 import com.org.airagagent.ugc.entity.Comment;
 import com.org.airagagent.ugc.entity.Content;
+import com.org.airagagent.ugc.entity.ContentFeedRow;
+import com.org.airagagent.ugc.entity.ContentModerationRow;
+import com.org.airagagent.ugc.entity.User;
+import com.org.airagagent.ugc.mapper.AnnotationMapper;
+import com.org.airagagent.ugc.mapper.CommentMapper;
+import com.org.airagagent.ugc.mapper.ContentMapper;
+import com.org.airagagent.ugc.mapper.FileMapper;
+import com.org.airagagent.ugc.mapper.LikeMapper;
+import com.org.airagagent.ugc.mapper.UserMapper;
+import com.org.airagagent.ugc.support.UgcContext;
+import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.*;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 
 @Service
 public class ContentService {
-    
-    private final Map<String, Content> contents = new HashMap<>();
-    
-    public ContentService() {
-        initSampleContents();
-    }
-    
-    private void initSampleContents() {
-        String[] types = {"image", "video"};
-        String[] titles = {
-            "美丽的日落", "城市夜景", "美食探店", "旅行日记", 
-            "日常vlog", "穿搭分享", "宠物日常", "健身记录"
-        };
-        
-        for (int i = 1; i <= 15; i++) {
-            Content content = new Content();
-            content.setId(String.valueOf(i));
-            content.setType(types[i % 2]);
-            content.setTitle(titles[i % titles.length]);
-            content.setDescription("这是一条精彩的UGC内容，讲述了" + titles[i % titles.length] + "的故事");
-            content.setUrl("https://picsum.photos/400/300?random=" + i);
-            content.setAuthor("用户" + (i % 10 + 1));
-            content.setDate(LocalDateTime.now().minusHours(i).format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-            content.setLikes(new Random().nextInt(1000));
-            content.setLiked(false);
-            content.setComments(new ArrayList<>());
-            content.setAnnotations(Arrays.asList("场景1", "场景2", "场景3"));
-            content.setStatus(i <= 10 ? "approved" : "pending");
-            contents.put(content.getId(), content);
-        }
-    }
-    
+
+    @Resource
+    private ContentMapper contentMapper;
+    @Resource
+    private CommentMapper commentMapper;
+    @Resource
+    private LikeMapper likeMapper;
+    @Resource
+    private AnnotationMapper annotationMapper;
+    @Resource
+    private FileMapper fileMapper;
+    @Resource
+    private UgcContext ugcContext;
+    @Resource
+    private UserMapper userMapper;
+
+    @Transactional
     public List<String> uploadFiles(List<String> filePaths) {
-        return filePaths.stream()
-                .map(path -> UUID.randomUUID().toString())
-                .collect(Collectors.toList());
+        String userId = ugcContext.anonymousUserId();
+        List<String> ids = new ArrayList<>();
+        for (String path : filePaths) {
+            String id = UUID.randomUUID().toString();
+            String name = path;
+            int slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
+            if (slash >= 0 && slash < path.length() - 1) {
+                name = path.substring(slash + 1);
+            }
+            fileMapper.insert(id, userId, name, path, "application/octet-stream", 0L);
+            ids.add(id);
+        }
+        return ids;
     }
-    
+
+    @Transactional
     public Content generateContent(ContentGenerateRequest request) {
-        Content content = new Content();
-        content.setId(UUID.randomUUID().toString());
-        content.setType(request.getContentType());
-        content.setTitle("自动生成的内容");
-        content.setDescription("通过AI自动生成的精彩内容");
-        content.setUrl("https://picsum.photos/400/300?random=" + System.currentTimeMillis());
-        content.setAuthor("用户");
-        content.setDate(LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-        content.setLikes(0);
-        content.setLiked(false);
-        content.setComments(new ArrayList<>());
-        content.setAnnotations(request.isEnableSceneAnnotation() ? 
-                Arrays.asList("场景标注1", "场景标注2", "场景标注3") : new ArrayList<>());
-        content.setStatus("pending");
-        contents.put(content.getId(), content);
-        return content;
+        String userId = ugcContext.anonymousUserId();
+        String contentId = UUID.randomUUID().toString();
+        String url = "https://picsum.photos/400/300?random=" + System.currentTimeMillis();
+        if (request.getFileIds() != null && !request.getFileIds().isEmpty()) {
+            List<String> paths = fileMapper.selectPathsByIds(request.getFileIds());
+            if (!paths.isEmpty()) {
+                url = paths.getFirst();
+            }
+        }
+        LocalDate today = LocalDate.now();
+        contentMapper.insert(
+                contentId,
+                request.getContentType(),
+                "自动生成的内容",
+                "通过AI自动生成的精彩内容",
+                url,
+                userId,
+                today,
+                0,
+                "pending"
+        );
+        if (request.isEnableSceneAnnotation()) {
+            annotationMapper.insert(UUID.randomUUID().toString(), contentId, "场景标注1");
+            annotationMapper.insert(UUID.randomUUID().toString(), contentId, "场景标注2");
+            annotationMapper.insert(UUID.randomUUID().toString(), contentId, "场景标注3");
+        }
+        ContentFeedRow row = contentMapper.selectByIdForViewer(contentId, userId);
+        return toContent(row, List.of(), loadAnnotationsForOne(contentId));
     }
-    
+
     public PageResponse<Content> getRecommendedContent(String category, String sort, int page, int limit) {
-        List<Content> filteredContents = contents.values().stream()
-                .filter(content -> "approved".equals(content.getStatus()))
-                .filter(content -> "all".equals(category) || content.getType().equals(category))
-                .collect(Collectors.toList());
-        
-        if ("latest".equals(sort)) {
-            filteredContents.sort((a, b) -> b.getDate().compareTo(a.getDate()));
-        } else if ("popular".equals(sort)) {
-            filteredContents.sort((a, b) -> b.getLikes() - a.getLikes());
-        }
-        
-        int total = filteredContents.size();
-        int start = (page - 1) * limit;
-        int end = Math.min(start + limit, filteredContents.size());
-        
-        return new PageResponse<>(
-                filteredContents.subList(start, end),
-                page,
-                limit,
-                total
+        int p = Math.max(page, 1);
+        int offset = (p - 1) * limit;
+        String userId = ugcContext.anonymousUserId();
+        int total = contentMapper.countFeed(category == null ? "all" : category);
+        List<ContentFeedRow> rows = contentMapper.selectFeed(
+                category == null ? "all" : category,
+                sort == null ? "recommended" : sort,
+                userId,
+                offset,
+                limit
         );
+        List<String> ids = rows.stream().map(ContentFeedRow::getId).toList();
+        Map<String, List<Comment>> commentsBy = loadCommentsByContentIds(ids);
+        Map<String, List<String>> annBy = loadAnnotationsByContentIds(ids);
+        List<Content> list = rows.stream()
+                .map(r -> toContent(r, commentsBy.getOrDefault(r.getId(), List.of()), annBy.getOrDefault(r.getId(), List.of())))
+                .collect(Collectors.toList());
+        return new PageResponse<>(list, page, limit, total);
     }
-    
+
+    @Transactional
     public Content likeContent(String id) {
-        Content content = contents.get(id);
-        if (content != null) {
-            content.setLikes(content.getLikes() + 1);
-            content.setLiked(false);
+        String userId = ugcContext.anonymousUserId();
+        if (likeMapper.exists(id, userId) > 0) {
+            return reloadContent(id, userId);
         }
-        return content;
+        likeMapper.insert(UUID.randomUUID().toString(), id, userId);
+        contentMapper.incrementLikes(id);
+        return reloadContent(id, userId);
     }
-    
+
+    @Transactional
     public Content unlikeContent(String id) {
-        Content content = contents.get(id);
-        if (content != null && content.getLiked()) {
-            content.setLikes(content.getLikes() - 1);
-            content.setLiked(false);
+        String userId = ugcContext.anonymousUserId();
+        if (likeMapper.exists(id, userId) == 0) {
+            return reloadContent(id, userId);
         }
-        return content;
+        likeMapper.delete(id, userId);
+        contentMapper.decrementLikes(id);
+        return reloadContent(id, userId);
     }
-    
+
+    @Transactional
     public Comment addComment(String id, String contentText) {
-        Content content = contents.get(id);
-        if (content != null) {
-            Comment comment = new Comment();
-            comment.setId(UUID.randomUUID().toString());
-            comment.setAuthor("用户");
-            comment.setContent(contentText);
-            comment.setDate(LocalDateTime.now().format(DateTimeFormatter.ISO_LOCAL_DATE_TIME));
-            content.getComments().add(comment);
-            return comment;
-        }
-        return null;
+        String userId = ugcContext.anonymousUserId();
+        String commentId = UUID.randomUUID().toString();
+        commentMapper.insert(commentId, id, userId, contentText, LocalDate.now());
+        Comment c = new Comment();
+        c.setId(commentId);
+        c.setAuthor(resolveUsername(userId));
+        c.setContent(contentText);
+        c.setDate(LocalDate.now().toString());
+        return c;
     }
-    
+
     public PageResponse<Content> getPendingContent(int page, int limit) {
-        List<Content> pendingContents = contents.values().stream()
-                .filter(content -> "pending".equals(content.getStatus()))
-                .collect(Collectors.toList());
-        
-        int total = pendingContents.size();
-        int start = (page - 1) * limit;
-        int end = Math.min(start + limit, pendingContents.size());
-        
-        return new PageResponse<>(
-                pendingContents.subList(start, end),
-                page,
-                limit,
-                total
-        );
+        int p = Math.max(page, 1);
+        int offset = (p - 1) * limit;
+        int total = contentMapper.countAll();
+        List<ContentModerationRow> rows = contentMapper.selectForModeration(offset, limit);
+        List<Content> list = rows.stream().map(this::fromModerationRow).collect(Collectors.toList());
+        return new PageResponse<>(list, page, limit, total);
     }
-    
+
+    @Transactional
     public Content approveContent(String id) {
-        Content content = contents.get(id);
-        if (content != null) {
-            content.setStatus("approved");
-        }
-        return content;
+        contentMapper.updateStatus(id, "approved");
+        return reloadContent(id, ugcContext.anonymousUserId());
     }
-    
+
+    @Transactional
     public Content rejectContent(String id) {
-        Content content = contents.get(id);
-        if (content != null) {
-            content.setStatus("rejected");
+        contentMapper.updateStatus(id, "rejected");
+        return reloadContent(id, ugcContext.anonymousUserId());
+    }
+
+    private String resolveUsername(String userId) {
+        User u = userMapper.selectById(userId);
+        return u != null ? u.getUsername() : userId;
+    }
+
+    private Content reloadContent(String id, String userId) {
+        ContentFeedRow row = contentMapper.selectByIdForViewer(id, userId);
+        if (row == null) {
+            return null;
         }
-        return content;
+        List<String> ids = List.of(id);
+        Map<String, List<Comment>> cb = loadCommentsByContentIds(ids);
+        Map<String, List<String>> ab = loadAnnotationsByContentIds(ids);
+        return toContent(row, cb.getOrDefault(id, List.of()), ab.getOrDefault(id, List.of()));
+    }
+
+    private Map<String, List<Comment>> loadCommentsByContentIds(List<String> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        List<Comment> all = commentMapper.selectByContentIds(ids);
+        Map<String, List<Comment>> map = new HashMap<>();
+        for (Comment c : all) {
+            String cid = c.getContentId();
+            c.setContentId(null);
+            map.computeIfAbsent(cid, k -> new ArrayList<>()).add(c);
+        }
+        return map;
+    }
+
+    private Map<String, List<String>> loadAnnotationsByContentIds(List<String> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        List<AnnotationRow> rows = annotationMapper.selectByContentIds(ids);
+        Map<String, List<String>> map = new HashMap<>();
+        for (AnnotationRow r : rows) {
+            map.computeIfAbsent(r.getContentId(), k -> new ArrayList<>()).add(r.getAnnotation());
+        }
+        return map;
+    }
+
+    private List<String> loadAnnotationsForOne(String contentId) {
+        return annotationMapper.selectByContentIds(List.of(contentId)).stream()
+                .map(AnnotationRow::getAnnotation)
+                .collect(Collectors.toList());
+    }
+
+    private Content toContent(ContentFeedRow row, List<Comment> comments, List<String> annotations) {
+        Content c = new Content();
+        c.setId(row.getId());
+        c.setType(row.getType());
+        c.setTitle(row.getTitle());
+        c.setDescription(row.getDescription());
+        c.setUrl(row.getUrl());
+        c.setAuthor(row.getAuthor());
+        c.setDate(row.getDate() != null ? row.getDate().toString() : "");
+        c.setLikes(row.getLikes() != null ? row.getLikes() : 0);
+        c.setLiked(row.getLiked() != null && row.getLiked() > 0);
+        c.setComments(new ArrayList<>(comments));
+        c.setAnnotations(new ArrayList<>(annotations));
+        c.setStatus(row.getStatus());
+        return c;
+    }
+
+    private Content fromModerationRow(ContentModerationRow row) {
+        Content c = new Content();
+        c.setId(row.getId());
+        c.setType(row.getType());
+        c.setTitle(row.getTitle());
+        c.setDescription(row.getDescription());
+        c.setUrl(row.getUrl());
+        c.setAuthor(row.getAuthor());
+        c.setDate(row.getDate() != null ? row.getDate().toString() : "");
+        c.setLikes(row.getLikes() != null ? row.getLikes() : 0);
+        c.setLiked(false);
+        c.setComments(new ArrayList<>());
+        c.setAnnotations(new ArrayList<>());
+        c.setStatus(row.getStatus());
+        return c;
     }
 }

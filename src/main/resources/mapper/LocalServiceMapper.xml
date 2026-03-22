@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.org.airagagent.ugc.mapper.LocalServiceMapper">
+
+    <select id="count" resultType="int">
+        SELECT COUNT(*) FROM `services`
+    </select>
+
+    <select id="selectPage" resultType="com.org.airagagent.ugc.entity.LocalService">
+        SELECT id, name, description, image, price, rating,
+               created_at AS createdAt, updated_at AS updatedAt
+        FROM `services`
+        ORDER BY id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="existsById" resultType="int">
+        SELECT COUNT(*) FROM `services` WHERE id = #{id}
+    </select>
+</mapper>

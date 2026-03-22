@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.org.airagagent.ugc.mapper.UserMapper">
+
+    <select id="countByUsernameLike" resultType="int">
+        SELECT COUNT(*) FROM users u
+        <where>
+            <if test="q != null and q != ''">
+                AND u.username LIKE CONCAT('%', #{q}, '%')
+            </if>
+        </where>
+    </select>
+
+    <select id="selectPage" resultType="com.org.airagagent.ugc.entity.User">
+        SELECT u.id, u.username, u.email, u.password, u.register_date AS registerDate,
+               u.status, u.role, u.created_at AS createdAt, u.updated_at AS updatedAt
+        FROM users u
+        <where>
+            <if test="q != null and q != ''">
+                AND u.username LIKE CONCAT('%', #{q}, '%')
+            </if>
+        </where>
+        ORDER BY u.register_date DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <update id="updateStatus">
+        UPDATE users SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <select id="selectByUsername" resultType="com.org.airagagent.ugc.entity.User">
+        SELECT u.id, u.username, u.email, u.password, u.register_date AS registerDate,
+               u.status, u.role, u.created_at AS createdAt, u.updated_at AS updatedAt
+        FROM users u WHERE u.username = #{username} LIMIT 1
+    </select>
+
+    <select id="selectById" resultType="com.org.airagagent.ugc.entity.User">
+        SELECT u.id, u.username, u.email, u.password, u.register_date AS registerDate,
+               u.status, u.role, u.created_at AS createdAt, u.updated_at AS updatedAt
+        FROM users u WHERE u.id = #{id}
+    </select>
+
+    <select id="selectFirstUserId" resultType="string">
+        SELECT id FROM users ORDER BY created_at ASC LIMIT 1
+    </select>
+</mapper>

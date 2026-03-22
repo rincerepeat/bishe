@@ -2,6 +2,9 @@ package com.org.airagagent.ugc.entity;
 
 import lombok.Data;
 
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+
 @Data
 public class LocalService {
     private String id;
@@ -9,5 +12,7 @@ public class LocalService {
     private String description;
     private String image;
     private String price;
-    private double rating;
+    private BigDecimal rating;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 }

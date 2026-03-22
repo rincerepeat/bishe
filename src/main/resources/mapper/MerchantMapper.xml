@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.org.airagagent.ugc.mapper.MerchantMapper">
+
+    <select id="count" resultType="int">
+        SELECT COUNT(*) FROM merchants
+    </select>
+
+    <select id="selectPage" resultType="com.org.airagagent.ugc.entity.Merchant">
+        SELECT id, name, description, created_at AS createdAt, updated_at AS updatedAt
+        FROM merchants
+        ORDER BY id
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="existsById" resultType="int">
+        SELECT COUNT(*) FROM merchants WHERE id = #{id}
+    </select>
+
+    <select id="selectServiceNamesByMerchantIds" resultType="com.org.airagagent.ugc.entity.MerchantServiceRow">
+        SELECT ms.merchant_id AS merchantId, s.name AS serviceName
+        FROM merchant_services ms
+        JOIN `services` s ON ms.service_id = s.id
+        WHERE ms.merchant_id IN
+        <foreach collection="ids" item="id" open="(" separator="," close=")">
+            #{id}
+        </foreach>
+        ORDER BY ms.merchant_id, s.name
+    </select>
+</mapper>

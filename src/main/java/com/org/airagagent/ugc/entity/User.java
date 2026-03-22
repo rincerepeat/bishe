@@ -1,13 +1,21 @@
 package com.org.airagagent.ugc.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.Data;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 
 @Data
 public class User {
     private String id;
     private String username;
     private String email;
-    private String registerDate;
-    private String status; // active或disabled
+    @JsonIgnore
+    private String password;
+    private LocalDate registerDate;
+    private String status;
     private String role;
+    private LocalDateTime createdAt;
+    private LocalDateTime updatedAt;
 }

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.org.airagagent.ugc.mapper.AnnotationMapper">
+
+    <insert id="insert">
+        INSERT INTO annotations (id, content_id, annotation) VALUES (#{id}, #{contentId}, #{annotation})
+    </insert>
+
+    <select id="selectByContentIds" resultType="com.org.airagagent.ugc.entity.AnnotationRow">
+        SELECT content_id AS contentId, annotation
+        FROM annotations
+        WHERE content_id IN
+        <foreach collection="ids" item="cid" open="(" separator="," close=")">
+            #{cid}
+        </foreach>
+        ORDER BY created_at ASC
+    </select>
+</mapper>
