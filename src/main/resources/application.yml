@@ -19,11 +19,32 @@ spring:
 
         stdio:
           servers-configuration: classpath:mcp-servers.json
+  servlet:
+    multipart:
+      max-file-size: 100MB
+      max-request-size: 120MB
 
 server:
   port: 8123
   servlet:
     context-path: /api
+    # 登录态（Session）空闲超时：2 小时无请求则失效，需重新登录
+    session:
+      timeout: 120m
+
+# UGC：生成内容是否自动通过审核（true 时「探索发现」立即可见；答辩演示可设 true）
+ugc:
+  auto-approve-generated: false
+
+# 在 application-local.yml 中填写密钥并设置 aliyun.oss.enabled: true
+aliyun:
+  oss:
+    enabled: false
+    endpoint: https://oss-cn-beijing.aliyuncs.com
+    bucket: hsl-work
+    access-key-id: ""
+    access-key-secret: ""
+    prefix: ugc/
 # springdoc-openapi
 springdoc:
   swagger-ui:

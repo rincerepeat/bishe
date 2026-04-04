@@ -7,6 +7,7 @@
     <div class="recommendation-section">
       <h2>个性化推荐</h2>
       <p class="subtitle">基于您的UGC内容偏好，我们为您推荐以下本地服务</p>
+      <p v-if="preferenceHint" class="pref-note">{{ preferenceHint }}</p>
       <div v-if="loading" class="loading">加载中...</div>
       <div v-else-if="error" class="error-message">{{ error }}</div>
       <div v-else class="service-grid">
@@ -19,7 +20,7 @@
             <p class="service-description">{{ service.description }}</p>
             <div class="service-meta">
               <span class="price">{{ service.price }}</span>
-              <span class="rating">{{ service.rating.toFixed(1) }} ★</span>
+              <span class="rating">{{ formatRating(service.rating) }} ★</span>
             </div>
             <button class="book-btn" @click="bookService(service.id)">预约服务</button>
           </div>
@@ -71,6 +72,12 @@ const recommendedServices = ref<Service[]>([])
 const merchants = ref<Merchant[]>([])
 const loading = ref<boolean>(false)
 const error = ref<string | null>(null)
+const preferenceHint = ref<string>('')
+
+const formatRating = (r: number | string | undefined | null) => {
+  const n = Number(r)
+  return Number.isFinite(n) ? n.toFixed(1) : '0.0'
+}
 
 const goBack = () => {
   router.push('/')
@@ -80,9 +87,22 @@ const fetchServices = async () => {
   loading.value = true
   error.value = null
   try {
+    const raw = localStorage.getItem('ugcPreferredType')
+    const preferredType =
+      raw === 'image' || raw === 'video' ? raw : undefined
+    if (preferredType) {
+      preferenceHint.value =
+        preferredType === 'video'
+          ? '已根据您在内容消费页的偏好（短视频）调整推荐排序'
+          : '已根据您在内容消费页的偏好（图文）调整推荐排序'
+    } else {
+      preferenceHint.value =
+        '将根据您在内容消费页的点赞类型自动排序；也可先去「探索发现」浏览或点赞'
+    }
     const response = await serviceApi.getRecommendedServices({
       page: 1,
-      limit: 12
+      limit: 12,
+      preferredType
     })
     recommendedServices.value = response.data.data.list
   } catch (err) {
@@ -202,6 +222,13 @@ h4 {
   color: #999;
   margin: 0 0 24px 0;
   font-size: 15px;
+}
+
+.pref-note {
+  color: #ff8fab;
+  font-size: 13px;
+  margin: -12px 0 20px 0;
+  line-height: 1.5;
 }
 
 .recommendation-section,

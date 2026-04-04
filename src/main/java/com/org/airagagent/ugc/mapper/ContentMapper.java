@@ -15,6 +15,7 @@ public interface ContentMapper {
             @Param("category") String category,
             @Param("sort") String sort,
             @Param("userId") String userId,
+            @Param("preferredType") String preferredType,
             @Param("offset") int offset,
             @Param("limit") int limit);
 
@@ -36,9 +37,12 @@ public interface ContentMapper {
 
     int decrementLikes(@Param("id") String id);
 
-    List<ContentModerationRow> selectForModeration(@Param("offset") int offset, @Param("limit") int limit);
+    List<ContentModerationRow> selectModerationList(
+            @Param("status") String status,
+            @Param("offset") int offset,
+            @Param("limit") int limit);
 
-    int countAll();
+    int countModeration(@Param("status") String status);
 
     ContentFeedRow selectByIdForViewer(@Param("id") String id, @Param("userId") String userId);
 }

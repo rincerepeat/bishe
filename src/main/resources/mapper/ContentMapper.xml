@@ -22,7 +22,11 @@
                 ORDER BY c.likes DESC, c.created_at DESC
             </when>
             <otherwise>
-                ORDER BY c.likes DESC, c.created_at DESC
+                ORDER BY
+                <if test="preferredType != null &amp;&amp; preferredType != ''">
+                    CASE WHEN c.type = #{preferredType} THEN 0 ELSE 1 END,
+                </if>
+                c.likes DESC, c.created_at DESC
             </otherwise>
         </choose>
         LIMIT #{limit} OFFSET #{offset}
@@ -53,17 +57,27 @@
         UPDATE content SET likes = likes - 1 WHERE id = #{id} AND likes &gt; 0
     </update>
 
-    <select id="selectForModeration" resultType="com.org.airagagent.ugc.entity.ContentModerationRow">
+    <select id="selectModerationList" resultType="com.org.airagagent.ugc.entity.ContentModerationRow">
         SELECT c.id, c.type, c.title, c.description, c.url, u.username AS author,
                c.`date`, c.likes, c.status
         FROM content c
         JOIN users u ON u.id = c.author_id
+        <where>
+            <if test="status != null and status != '' and status != 'all'">
+                AND c.status = #{status}
+            </if>
+        </where>
         ORDER BY c.created_at DESC
         LIMIT #{limit} OFFSET #{offset}
     </select>
 
-    <select id="countAll" resultType="int">
-        SELECT COUNT(*) FROM content
+    <select id="countModeration" resultType="int">
+        SELECT COUNT(*) FROM content c
+        <where>
+            <if test="status != null and status != '' and status != 'all'">
+                AND c.status = #{status}
+            </if>
+        </where>
     </select>
 
     <select id="selectByIdForViewer" resultType="com.org.airagagent.ugc.entity.ContentFeedRow">

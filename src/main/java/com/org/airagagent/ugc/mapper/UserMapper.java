@@ -17,6 +17,10 @@ public interface UserMapper {
 
     User selectByUsername(@Param("username") String username);
 
+    User selectByEmail(@Param("email") String email);
+
+    int insert(User user);
+
     User selectById(@Param("id") String id);
 
     String selectFirstUserId();

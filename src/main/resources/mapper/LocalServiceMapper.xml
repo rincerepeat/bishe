@@ -7,10 +7,19 @@
     </select>
 
     <select id="selectPage" resultType="com.org.airagagent.ugc.entity.LocalService">
-        SELECT id, name, description, image, price, rating,
-               created_at AS createdAt, updated_at AS updatedAt
-        FROM `services`
-        ORDER BY id
+        SELECT s.id, s.name, s.description, s.image, s.price, s.rating,
+               s.created_at AS createdAt, s.updated_at AS updatedAt,
+               IFNULL(s.match_content_type, 'any') AS matchContentType
+        FROM `services` s
+        ORDER BY
+            CASE
+                WHEN #{preferredType} IS NULL OR #{preferredType} = '' THEN 0
+                WHEN IFNULL(s.match_content_type, 'any') = #{preferredType} THEN 0
+                WHEN IFNULL(s.match_content_type, 'any') = 'any' THEN 1
+                ELSE 2
+            END,
+            s.rating DESC,
+            s.id
         LIMIT #{limit} OFFSET #{offset}
     </select>
 

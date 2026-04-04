@@ -14,11 +14,17 @@ import com.org.airagagent.ugc.mapper.ContentMapper;
 import com.org.airagagent.ugc.mapper.FileMapper;
 import com.org.airagagent.ugc.mapper.LikeMapper;
 import com.org.airagagent.ugc.mapper.UserMapper;
+import com.org.airagagent.ugc.storage.AliyunOssStorageService;
 import com.org.airagagent.ugc.support.UgcContext;
 import jakarta.annotation.Resource;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -44,27 +50,45 @@ public class ContentService {
     private UgcContext ugcContext;
     @Resource
     private UserMapper userMapper;
+    @Resource
+    private AliyunOssStorageService aliyunOssStorageService;
+
+    /** 为 true 时生成内容直接为已审核，便于毕设演示；正式环境建议 false */
+    @Value("${ugc.auto-approve-generated:false}")
+    private boolean autoApproveGenerated;
 
     @Transactional
-    public List<String> uploadFiles(List<String> filePaths) {
-        String userId = ugcContext.anonymousUserId();
+    public List<String> uploadFiles(List<MultipartFile> files) {
+        if (files == null || files.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "请选择要上传的文件");
+        }
+        String userId = ugcContext.currentUserId();
         List<String> ids = new ArrayList<>();
-        for (String path : filePaths) {
-            String id = UUID.randomUUID().toString();
-            String name = path;
-            int slash = Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\'));
-            if (slash >= 0 && slash < path.length() - 1) {
-                name = path.substring(slash + 1);
+        for (MultipartFile file : files) {
+            if (file == null || file.isEmpty()) {
+                continue;
             }
-            fileMapper.insert(id, userId, name, path, "application/octet-stream", 0L);
+            String id = UUID.randomUUID().toString();
+            String filename = file.getOriginalFilename() != null ? file.getOriginalFilename() : "unknown";
+            String url;
+            try {
+                url = aliyunOssStorageService.upload(file, userId);
+            } catch (IOException e) {
+                throw new ResponseStatusException(HttpStatus.BAD_GATEWAY, "上传到 OSS 失败，请稍后重试", e);
+            }
+            String type = file.getContentType() != null ? file.getContentType() : "application/octet-stream";
+            fileMapper.insert(id, userId, filename, url, type, file.getSize());
             ids.add(id);
+        }
+        if (ids.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "没有有效的文件");
         }
         return ids;
     }
 
     @Transactional
     public Content generateContent(ContentGenerateRequest request) {
-        String userId = ugcContext.anonymousUserId();
+        String userId = ugcContext.currentUserId();
         String contentId = UUID.randomUUID().toString();
         String url = "https://picsum.photos/400/300?random=" + System.currentTimeMillis();
         if (request.getFileIds() != null && !request.getFileIds().isEmpty()) {
@@ -74,21 +98,25 @@ public class ContentService {
             }
         }
         LocalDate today = LocalDate.now();
+        String type = request.getContentType() == null ? "image" : request.getContentType();
+        String title = buildGeneratedTitle(type);
+        String description = buildGeneratedDescription(type, request.getEditStyle(), request.isEnableSceneAnnotation());
+        String initialStatus = autoApproveGenerated ? "approved" : "pending";
         contentMapper.insert(
                 contentId,
-                request.getContentType(),
-                "自动生成的内容",
-                "通过AI自动生成的精彩内容",
+                type,
+                title,
+                description,
                 url,
                 userId,
                 today,
                 0,
-                "pending"
+                initialStatus
         );
         if (request.isEnableSceneAnnotation()) {
-            annotationMapper.insert(UUID.randomUUID().toString(), contentId, "场景标注1");
-            annotationMapper.insert(UUID.randomUUID().toString(), contentId, "场景标注2");
-            annotationMapper.insert(UUID.randomUUID().toString(), contentId, "场景标注3");
+            for (String line : buildSceneAnnotations(type, request.getEditStyle())) {
+                annotationMapper.insert(UUID.randomUUID().toString(), contentId, line);
+            }
         }
         ContentFeedRow row = contentMapper.selectByIdForViewer(contentId, userId);
         return toContent(row, List.of(), loadAnnotationsForOne(contentId));
@@ -97,12 +125,18 @@ public class ContentService {
     public PageResponse<Content> getRecommendedContent(String category, String sort, int page, int limit) {
         int p = Math.max(page, 1);
         int offset = (p - 1) * limit;
-        String userId = ugcContext.anonymousUserId();
+        String userId = ugcContext.currentUserId();
         int total = contentMapper.countFeed(category == null ? "all" : category);
+        String sortKey = sort == null ? "recommended" : sort;
+        String preferredType = null;
+        if (!"latest".equals(sortKey) && !"popular".equals(sortKey)) {
+            preferredType = likeMapper.selectDominantLikedContentType(userId);
+        }
         List<ContentFeedRow> rows = contentMapper.selectFeed(
                 category == null ? "all" : category,
-                sort == null ? "recommended" : sort,
+                sortKey,
                 userId,
+                preferredType,
                 offset,
                 limit
         );
@@ -117,7 +151,7 @@ public class ContentService {
 
     @Transactional
     public Content likeContent(String id) {
-        String userId = ugcContext.anonymousUserId();
+        String userId = ugcContext.currentUserId();
         if (likeMapper.exists(id, userId) > 0) {
             return reloadContent(id, userId);
         }
@@ -128,7 +162,7 @@ public class ContentService {
 
     @Transactional
     public Content unlikeContent(String id) {
-        String userId = ugcContext.anonymousUserId();
+        String userId = ugcContext.currentUserId();
         if (likeMapper.exists(id, userId) == 0) {
             return reloadContent(id, userId);
         }
@@ -139,7 +173,7 @@ public class ContentService {
 
     @Transactional
     public Comment addComment(String id, String contentText) {
-        String userId = ugcContext.anonymousUserId();
+        String userId = ugcContext.currentUserId();
         String commentId = UUID.randomUUID().toString();
         commentMapper.insert(commentId, id, userId, contentText, LocalDate.now());
         Comment c = new Comment();
@@ -151,24 +185,64 @@ public class ContentService {
     }
 
     public PageResponse<Content> getPendingContent(int page, int limit) {
+        return getModerationList("pending", page, limit);
+    }
+
+    public PageResponse<Content> getModerationList(String status, int page, int limit) {
         int p = Math.max(page, 1);
         int offset = (p - 1) * limit;
-        int total = contentMapper.countAll();
-        List<ContentModerationRow> rows = contentMapper.selectForModeration(offset, limit);
+        String st = status == null || status.isBlank() ? "all" : status.trim();
+        int total = contentMapper.countModeration(st);
+        List<ContentModerationRow> rows = contentMapper.selectModerationList(st, offset, limit);
         List<Content> list = rows.stream().map(this::fromModerationRow).collect(Collectors.toList());
         return new PageResponse<>(list, page, limit, total);
+    }
+
+    private static String buildGeneratedTitle(String contentType) {
+        return "video".equalsIgnoreCase(contentType) ? "沉浸式短视频作品" : "沉浸式图文作品";
+    }
+
+    private static String buildGeneratedDescription(String contentType, String editStyle, boolean sceneOn) {
+        String styleLabel = switch (editStyle == null ? "" : editStyle) {
+            case "vlog" -> "Vlog 风格";
+            case "dynamic" -> "动感节奏";
+            case "cinematic" -> "电影感";
+            default -> "电影感";
+        };
+        String base = "video".equalsIgnoreCase(contentType)
+                ? "基于上传素材完成短视频剪辑与氛围包装，突出场景代入与节奏变化。"
+                : "基于上传素材完成图文排版与视觉强化，突出场景氛围与信息层次。";
+        String tail = sceneOn ? " 已启用场景化信息标注，便于浏览时理解画面要点。" : "";
+        return "剪辑风格：" + styleLabel + "。" + base + tail;
+    }
+
+    private static String[] buildSceneAnnotations(String contentType, String editStyle) {
+        boolean video = "video".equalsIgnoreCase(contentType);
+        String s = editStyle == null ? "" : editStyle;
+        if (video) {
+            return new String[]{
+                    "场景节奏：" + ("dynamic".equals(s) ? "快切+鼓点强化" : "舒缓转场+情绪铺垫"),
+                    "画面重点：主体与环境光比已优化",
+                    "互动引导：适合本地生活打卡与分享"
+            };
+        }
+        return new String[]{
+                "构图层次：前景/中景信息分区呈现",
+                "色彩氛围：" + ("vlog".equals(s) ? "自然清新" : "统一主色+轻微胶片感"),
+                "信息标注：关键元素已做场景化说明"
+        };
     }
 
     @Transactional
     public Content approveContent(String id) {
         contentMapper.updateStatus(id, "approved");
-        return reloadContent(id, ugcContext.anonymousUserId());
+        return reloadContent(id, ugcContext.currentUserId());
     }
 
     @Transactional
     public Content rejectContent(String id) {
         contentMapper.updateStatus(id, "rejected");
-        return reloadContent(id, ugcContext.anonymousUserId());
+        return reloadContent(id, ugcContext.currentUserId());
     }
 
     private String resolveUsername(String userId) {

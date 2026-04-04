@@ -13,4 +13,14 @@
     <delete id="delete">
         DELETE FROM likes WHERE content_id = #{contentId} AND user_id = #{userId}
     </delete>
+
+    <select id="selectDominantLikedContentType" resultType="string">
+        SELECT c.type
+        FROM likes l
+        INNER JOIN content c ON c.id = l.content_id
+        WHERE l.user_id = #{userId}
+        GROUP BY c.type
+        ORDER BY COUNT(*) DESC
+        LIMIT 1
+    </select>
 </mapper>

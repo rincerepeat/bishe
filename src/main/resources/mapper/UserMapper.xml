@@ -34,6 +34,17 @@
         FROM users u WHERE u.username = #{username} LIMIT 1
     </select>
 
+    <select id="selectByEmail" resultType="com.org.airagagent.ugc.entity.User">
+        SELECT u.id, u.username, u.email, u.password, u.register_date AS registerDate,
+               u.status, u.role, u.created_at AS createdAt, u.updated_at AS updatedAt
+        FROM users u WHERE u.email = #{email} LIMIT 1
+    </select>
+
+    <insert id="insert">
+        INSERT INTO users (id, username, email, password, register_date, status, role, created_at, updated_at)
+        VALUES (#{id}, #{username}, #{email}, #{password}, #{registerDate}, #{status}, #{role}, NOW(), NOW())
+    </insert>
+
     <select id="selectById" resultType="com.org.airagagent.ugc.entity.User">
         SELECT u.id, u.username, u.email, u.password, u.register_date AS registerDate,
                u.status, u.role, u.created_at AS createdAt, u.updated_at AS updatedAt

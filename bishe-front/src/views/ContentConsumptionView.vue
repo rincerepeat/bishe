@@ -34,6 +34,9 @@
             <span class="author">{{ content.author }}</span>
             <span class="date">{{ formatDate(content.date) }}</span>
           </div>
+          <div v-if="content.annotations?.length" class="annotation-chips">
+            <span v-for="(ann, idx) in content.annotations" :key="idx" class="chip">{{ ann }}</span>
+          </div>
           <div class="content-actions">
             <button class="like-btn" :class="{ liked: content.isLiked }" @click="toggleLike(content.id)">
               {{ content.isLiked ? '❤️' : '🤍' }} ({{ content.likes }})
@@ -118,6 +121,9 @@ const fetchContent = async () => {
       limit: 20
     })
     contentList.value = response.data.data.list
+    if (selectedCategory.value === 'image' || selectedCategory.value === 'video') {
+      localStorage.setItem('ugcPreferredType', selectedCategory.value)
+    }
   } catch (err) {
     error.value = '获取内容失败，请重试'
     console.error('获取内容失败:', err)
@@ -137,6 +143,9 @@ const toggleLike = async (id: string) => {
       const data = response.data.data
       content.isLiked = data.isLiked
       content.likes = data.likes
+      if (content.isLiked) {
+        localStorage.setItem('ugcPreferredType', content.type)
+      }
     }
   } catch (err) {
     console.error('操作失败:', err)
@@ -325,6 +334,22 @@ h4 {
   font-size: 13px;
   color: #ffb6c1;
   margin-bottom: 16px;
+}
+
+.annotation-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.annotation-chips .chip {
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fff5f7 0%, #ffe4ec 100%);
+  color: #c94f7c;
+  border: 1px solid #ffd6e0;
 }
 
 .content-actions {

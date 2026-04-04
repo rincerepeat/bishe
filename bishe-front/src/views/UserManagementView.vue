@@ -3,6 +3,7 @@
     <div class="header">
       <button class="back-btn" @click="goBack">← 返回</button>
       <h1>用户与社区管理</h1>
+      <button type="button" class="logout-btn" @click="logout">退出登录</button>
     </div>
     <div class="tabs">
       <button :class="{ active: activeTab === 'users' }" @click="activeTab = 'users'">用户管理</button>
@@ -85,7 +86,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { userApi, contentApi } from '@/config/ugc-api'
 
@@ -126,6 +127,15 @@ const goBack = () => {
   router.push('/')
 }
 
+const logout = async () => {
+  try {
+    await userApi.logout()
+  } catch {
+    /* ignore */
+  }
+  router.replace('/login?redirect=/user-management')
+}
+
 const formatDate = (dateStr: string) => {
   const date = new Date(dateStr)
   return date.toLocaleDateString('zh-CN')
@@ -153,9 +163,12 @@ const fetchContent = async () => {
   loading.value = true
   error.value = null
   try {
-    const response = await contentApi.getPendingContent({
+    const status =
+      contentStatus.value === 'all' ? 'all' : contentStatus.value
+    const response = await contentApi.getModerationList({
+      status,
       page: 1,
-      limit: 20
+      limit: 100
     })
     contentList.value = response.data.data.list
   } catch (err) {
@@ -182,10 +195,7 @@ const toggleUserStatus = async (id: string) => {
 const approveContent = async (id: string) => {
   try {
     await contentApi.approveContent(id)
-    const content = contentList.value.find(item => item.id === id)
-    if (content) {
-      content.status = 'approved'
-    }
+    await fetchContent()
   } catch (err) {
     console.error('审核内容失败:', err)
   }
@@ -194,10 +204,7 @@ const approveContent = async (id: string) => {
 const rejectContent = async (id: string) => {
   try {
     await contentApi.rejectContent(id)
-    const content = contentList.value.find(item => item.id === id)
-    if (content) {
-      content.status = 'rejected'
-    }
+    await fetchContent()
   } catch (err) {
     console.error('拒绝内容失败:', err)
   }
@@ -209,11 +216,7 @@ const filteredUsers = computed(() => {
 
 const filteredContent = computed(() => {
   let result = [...contentList.value]
-  
-  if (contentStatus.value !== 'all') {
-    result = result.filter(item => item.status === contentStatus.value)
-  }
-  
+
   if (contentSearch.value) {
     result = result.filter(item => 
       item.title.toLowerCase().includes(contentSearch.value.toLowerCase()) ||
@@ -223,6 +226,12 @@ const filteredContent = computed(() => {
   }
   
   return result
+})
+
+watch(activeTab, (tab) => {
+  if (tab === 'content') {
+    fetchContent()
+  }
 })
 
 onMounted(() => {
@@ -243,6 +252,24 @@ onMounted(() => {
   align-items: center;
   gap: 16px;
   margin-bottom: 24px;
+  flex-wrap: wrap;
+}
+
+.logout-btn {
+  margin-left: auto;
+  padding: 10px 18px;
+  border: 2px solid #ffe4ec;
+  border-radius: 24px;
+  background: white;
+  color: #ff6b9d;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.logout-btn:hover {
+  border-color: #ff8fab;
+  background: #fff5f7;
 }
 
 .back-btn {
@@ -385,6 +412,8 @@ h3 {
   padding: 16px;
   text-align: left;
   border-bottom: 2px solid #ffe4ec;
+  /* 覆盖全局 body 浅色字，否则在浅底表格里像「空白」 */
+  color: #333;
 }
 
 .users-table th {

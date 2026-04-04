@@ -13,6 +13,8 @@ public class LocalService {
     private String image;
     private String price;
     private BigDecimal rating;
+    /** 与 UGC 内容类型偏好关联：image / video / any，见 docs/schema-ugc-pref.sql */
+    private String matchContentType;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
 }

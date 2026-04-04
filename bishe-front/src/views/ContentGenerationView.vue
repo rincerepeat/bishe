@@ -51,6 +51,7 @@
         <div v-if="error" class="error-message">
           {{ error }}
         </div>
+        <p v-if="publishHint" class="publish-hint">{{ publishHint }}</p>
     </div>
     <div v-if="generatedContent" class="result-section">
       <h2>生成结果</h2>
@@ -101,6 +102,7 @@ const enableSceneAnnotation = ref<boolean>(true)
 const generatedContent = ref<GeneratedContent | null>(null)
 const loading = ref<boolean>(false)
 const error = ref<string | null>(null)
+const publishHint = ref<string>('')
 
 const goBack = () => {
   router.push('/')
@@ -146,9 +148,15 @@ const generateContent = async () => {
 
   loading.value = true
   error.value = null
+  publishHint.value = ''
 
   try {
-    const fileIds = uploadedFiles.value.map((_, index) => `file_${index}`)
+    const files = uploadedFiles.value.map((item) => item.file)
+    const uploadResponse = await contentApi.uploadFiles(files)
+    const fileIds = uploadResponse.data?.data?.fileIds as string[]
+    if (!fileIds?.length) {
+      throw new Error("上传未返回 fileIds")
+    }
     const generateResponse = await contentApi.generateContent({
       fileIds,
       contentType: contentType.value,
@@ -162,6 +170,10 @@ const generateContent = async () => {
       url: content.url,
       annotations: content.annotations
     }
+    publishHint.value =
+      content.status === 'approved'
+        ? '当前为自动过审模式：内容已出现在「探索发现」推荐流。'
+        : '内容已进入待审核：请在「社区管理 → 内容审核」通过后，用户方可在「探索发现」中看到。'
   } catch (err) {
     error.value = '生成内容失败，请重试'
     console.error('生成内容失败:', err)
@@ -376,6 +388,14 @@ h3 {
   margin-top: 16px;
   text-align: center;
   font-weight: 500;
+}
+
+.publish-hint {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #c94f7c;
+  line-height: 1.5;
+  text-align: center;
 }
 
 .result-content {

@@ -17,8 +17,9 @@ public class ServiceController {
     @GetMapping("/services/recommend")
     public ApiResponse<?> getRecommendedServices(
             @RequestParam(defaultValue = "1") int page,
-            @RequestParam(defaultValue = "10") int limit) {
-        return ApiResponse.success(serviceService.getRecommendedServices(page, limit));
+            @RequestParam(defaultValue = "10") int limit,
+            @RequestParam(required = false) String preferredType) {
+        return ApiResponse.success(serviceService.getRecommendedServices(page, limit, preferredType));
     }
 
     @PostMapping("/services/book/{id}")

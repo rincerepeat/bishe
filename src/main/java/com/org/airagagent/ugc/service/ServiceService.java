@@ -7,6 +7,7 @@ import com.org.airagagent.ugc.entity.LocalService;
 import com.org.airagagent.ugc.entity.Merchant;
 import com.org.airagagent.ugc.mapper.BookingMapper;
 import com.org.airagagent.ugc.mapper.ContactMapper;
+import com.org.airagagent.ugc.mapper.LikeMapper;
 import com.org.airagagent.ugc.mapper.LocalServiceMapper;
 import com.org.airagagent.ugc.mapper.MerchantMapper;
 import com.org.airagagent.ugc.support.UgcContext;
@@ -35,12 +36,22 @@ public class ServiceService {
     private ContactMapper contactMapper;
     @Resource
     private UgcContext ugcContext;
+    @Resource
+    private LikeMapper likeMapper;
 
-    public PageResponse<LocalService> getRecommendedServices(int page, int limit) {
+    /**
+     * 推荐顺序：优先匹配用户点赞过的内容类型（图文/视频），其次 match_content_type=any，否则置后。
+     * 可传 preferredType 覆盖（例如前端根据浏览筛选写入 localStorage）。
+     */
+    public PageResponse<LocalService> getRecommendedServices(int page, int limit, String preferredType) {
         int p = Math.max(page, 1);
         int offset = (p - 1) * limit;
         int total = localServiceMapper.count();
-        List<LocalService> list = localServiceMapper.selectPage(offset, limit);
+        String pref = preferredType != null && !preferredType.isBlank() ? preferredType.trim() : null;
+        if (pref == null) {
+            pref = likeMapper.selectDominantLikedContentType(ugcContext.currentUserId());
+        }
+        List<LocalService> list = localServiceMapper.selectPage(offset, limit, pref);
         return new PageResponse<>(list, page, limit, total);
     }
 
@@ -61,7 +72,7 @@ public class ServiceService {
         bookingMapper.insert(
                 bookingId,
                 id,
-                ugcContext.anonymousUserId(),
+                ugcContext.currentUserId(),
                 bookingDate,
                 request.getTime() == null ? "" : request.getTime(),
                 request.getPeople(),
@@ -99,7 +110,7 @@ public class ServiceService {
             return Map.of("merchantId", id, "status", "not_found");
         }
         String contactId = UUID.randomUUID().toString();
-        contactMapper.insert(contactId, id, ugcContext.anonymousUserId(), request.getMessage());
+        contactMapper.insert(contactId, id, ugcContext.currentUserId(), request.getMessage());
         return Map.of(
                 "merchantId", id,
                 "contactId", contactId,

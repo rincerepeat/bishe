@@ -5,15 +5,22 @@ const API_BASE_URL = "/api";
 const api = axios.create({
   baseURL: API_BASE_URL,
   timeout: 10000,
+  withCredentials: true,
   headers: {
     "Content-Type": "application/json",
   },
 });
 
 export const contentApi = {
-  uploadFiles: (filePaths: string[]) => {
-    return api.post("/content/upload", null, {
-      params: { filePaths },
+  /** multipart 上传到后端，再由后端写入阿里云 OSS */
+  uploadFiles: (files: File[]) => {
+    const form = new FormData();
+    for (const f of files) {
+      form.append("files", f);
+    }
+    return axios.post(`${API_BASE_URL}/content/upload`, form, {
+      timeout: 120000,
+      withCredentials: true,
     });
   },
   generateContent: (data: {
@@ -44,6 +51,14 @@ export const contentApi = {
   getPendingContent: (params: { page?: number; limit?: number }) => {
     return api.get("/content/pending", { params });
   },
+  /** 管理端：按审核状态拉取内容，status: all | pending | approved | rejected */
+  getModerationList: (params: {
+    status?: string;
+    page?: number;
+    limit?: number;
+  }) => {
+    return api.get("/content/moderation", { params });
+  },
   approveContent: (id: string) => {
     return api.put(`/content/approve/${id}`);
   },
@@ -53,7 +68,12 @@ export const contentApi = {
 };
 
 export const serviceApi = {
-  getRecommendedServices: (params: { page?: number; limit?: number }) => {
+  getRecommendedServices: (params: {
+    page?: number;
+    limit?: number;
+    /** 与内容消费页筛选/点赞偏好一致：image | video */
+    preferredType?: string;
+  }) => {
     return api.get("/services/recommend", { params });
   },
   bookService: (
@@ -89,8 +109,14 @@ export const userApi = {
   login: (data: { username: string; password: string }) => {
     return api.post("/auth/login", data);
   },
+  register: (data: { username: string; password: string; email: string }) => {
+    return api.post("/auth/register", data);
+  },
   getCurrentUser: () => {
     return api.get("/auth/me");
+  },
+  logout: () => {
+    return api.post("/auth/logout");
   },
 };
 
